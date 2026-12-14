@@ -1,20 +1,230 @@
-function startGame() {
-  myGamePiece = new component(30, 30, "red", 10, 120);
-  myGamePiece.gravity = 0.05;
-  myScore = new component("30px", "Consolas", "black", 280, 40, "text");
-  myGameArea.start();
-}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kappa Cucumber Catcher</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background-color: #1b2e28;
+      color: #ffffff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    h1 {
+      margin-bottom: 5px;
+      color: #7ed957;
+    }
+    p {
+      margin-top: 0;
+      margin-bottom: 15px;
+      font-size: 14px;
+      color: #cce3de;
+    }
+    canvas {
+      background: linear-gradient(to bottom, #2c5e4f, #183a30);
+      border: 4px solid #7ed957;
+      border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+    }
+    #restartBtn {
+      margin-top: 15px;
+      padding: 10px 20px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #1b2e28;
+      background-color: #7ed957;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      display: none;
+    }
+    #restartBtn:hover {
+      background-color: #68b846;
+    }
+  </style>
+</head>
+<body>
 
-var myGameArea = {
-  canvas : document.createElement("canvas"),
-  start : function() {
-    this.canvas.width = 480;
-    this.canvas.height = 270;
-    this.context = this.canvas.getContext("2d");
-    document.body.insertBefore(this.canvas, document.body.childNodes[0]);
-    this.frameNo = 0;
-  },
-  clear : function() {
-    this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
-  }
-}
+  <h1>Kappa Cucumber Catcher</h1>
+  <p>Use <strong>Left / Right Arrow Keys</strong> to catch cucumbers (🥒) and avoid rocks (🪨)!</p>
+  <canvas id="gameCanvas" width="480" height="540"></canvas>
+  <button id="restartBtn" onclick="resetGame()">Play Again</button>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const restartBtn = document.getElementById("restartBtn");
+
+    let score = 0;
+    let gameOver = false;
+    let items = [];
+    let frameCount = 0;
+
+    // Player (Kappa) properties
+    const kappa = {
+      x: canvas.width / 2 - 25,
+      y: canvas.height - 65,
+      width: 50,
+      height: 50,
+      speed: 7,
+      dx: 0
+    };
+
+    // Keyboard controls
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") kappa.dx = -kappa.speed;
+      if (e.key === "ArrowRight" || e.key === "d") kappa.dx = kappa.speed;
+    });
+
+    document.addEventListener("keyup", (e) => {
+      if (
+        e.key === "ArrowLeft" || e.key === "a" ||
+        e.key === "ArrowRight" || e.key === "d"
+      ) {
+        kappa.dx = 0;
+      }
+    });
+
+    // Draw the Kappa character
+    function drawKappa() {
+      // Green body/head
+      ctx.fillStyle = "#5cb85c";
+      ctx.beginPath();
+      ctx.roundRect(kappa.x, kappa.y, kappa.width, kappa.height, 12);
+      ctx.fill();
+
+      // Water dish on top of head
+      ctx.fillStyle = "#4da6ff";
+      ctx.fillRect(kappa.x + 10, kappa.y + 2, kappa.width - 20, 6);
+
+      // Eyes
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(kappa.x + 15, kappa.y + 20, 5, 0, Math.PI * 2);
+      ctx.arc(kappa.x + 35, kappa.y + 20, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#000000";
+      ctx.beginPath();
+      ctx.arc(kappa.x + 15, kappa.y + 20, 2, 0, Math.PI * 2);
+      ctx.arc(kappa.x + 35, kappa.y + 20, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Yellow beak
+      ctx.fillStyle = "#ffcc00";
+      ctx.beginPath();
+      ctx.moveTo(kappa.x + 25, kappa.y + 24);
+      ctx.lineTo(kappa.x + 18, kappa.y + 34);
+      ctx.lineTo(kappa.x + 32, kappa.y + 34);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Spawn falling cucumbers and rocks
+    function spawnItem() {
+      const isCucumber = Math.random() < 0.7; // 70% chance for cucumber
+      items.push({
+        x: Math.random() * (canvas.width - 30) + 15,
+        y: -20,
+        size: 24,
+        speed: 3 + Math.random() * 2 + (score * 0.05),
+        type: isCucumber ? "cucumber" : "rock"
+      });
+    }
+
+    function update() {
+      if (gameOver) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Move Kappa
+      kappa.x += kappa.dx;
+      if (kappa.x < 0) kappa.x = 0;
+      if (kappa.x + kappa.width > canvas.width) kappa.x = canvas.width - kappa.width;
+
+      drawKappa();
+
+      // Spawn new items periodically
+      frameCount++;
+      if (frameCount % 45 === 0) {
+        spawnItem();
+      }
+
+      // Update and draw falling items
+      ctx.font = "26px Arial";
+      ctx.textAlign = "center";
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        let item = items[i];
+        item.y += item.speed;
+
+        // Draw emoji
+        ctx.fillText(item.type === "cucumber" ? "🥒" : "🪨", item.x, item.y);
+
+        // Collision detection
+        if (
+          item.x > kappa.x - 10 &&
+          item.x < kappa.x + kappa.width + 10 &&
+          item.y > kappa.y &&
+          item.y < kappa.y + kappa.height
+        ) {
+          if (item.type === "cucumber") {
+            score += 10;
+            items.splice(i, 1);
+          } else {
+            endGame();
+          }
+        } else if (item.y > canvas.height + 20) {
+          items.splice(i, 1);
+        }
+      }
+
+      // Draw Score
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 20px Arial";
+      ctx.textAlign = "left";
+      ctx.fillText("Score: " + score, 15, 30);
+
+      requestAnimationFrame(update);
+    }
+
+    function endGame() {
+      gameOver = true;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#ff4d4d";
+      ctx.font = "bold 40px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 15);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "22px Arial";
+      ctx.fillText("Final Score: " + score, canvas.width / 2, canvas.height / 2 + 25);
+
+      restartBtn.style.display = "inline-block";
+    }
+
+    function resetGame() {
+      score = 0;
+      items = [];
+      frameCount = 0;
+      gameOver = false;
+      kappa.x = canvas.width / 2 - 25;
+      restartBtn.style.display = "none";
+      update();
+    }
+
+    // Start the game
+    update();
+  </script>
+
+</body>
+</html>
